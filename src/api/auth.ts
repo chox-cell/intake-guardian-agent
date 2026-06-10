@@ -11,7 +11,8 @@ type AuthOpts = {
 };
 
 type AuthTokenRecord = {
-  token: string;
+  token?: string; // legacy plain text token
+  tokenHash?: string; // hashed token
   email: string;
   createdAtUtc: string;
   expiresAtUtc: string;
@@ -50,6 +51,10 @@ function randToken(len = 32) {
 function randKey(len = 32) {
   // tenant key must be stable and url-safe
   return crypto.randomBytes(len).toString("base64url").slice(0, len);
+}
+
+function hashToken(t: string) {
+  return crypto.createHash("sha256").update(t).digest("hex");
 }
 
 function constantTimeEq(a: string, b: string) {
@@ -133,7 +138,7 @@ export function authRouter(opts?: AuthOpts) {
 
     const all = readJson<AuthTokenRecord[]>(tokensJson, []);
     all.unshift({
-      token,
+      tokenHash: hashToken(token),
       email,
       createdAtUtc,
       expiresAtUtc,
@@ -171,7 +176,12 @@ This link expires in ${ttlMin} minutes.
     if (!token) return res.status(400).send("missing_token");
 
     const all = readJson<AuthTokenRecord[]>(tokensJson, []);
-    const rec = all.find(x => x && x.token && constantTimeEq(x.token, token));
+    const rec = all.find(x => {
+      if (!x) return false;
+      if (x.tokenHash) return constantTimeEq(x.tokenHash, hashToken(token));
+      if (x.token) return constantTimeEq(x.token, token);
+      return false;
+    });
     if (!rec) return res.status(400).send("invalid_token");
 
     const now = Date.now();
