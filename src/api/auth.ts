@@ -54,10 +54,9 @@ function randKey(len = 32) {
 
 function constantTimeEq(a: string, b: string) {
   try {
-    const ab = Buffer.from(a);
-    const bb = Buffer.from(b);
-    if (ab.length !== bb.length) return false;
-    return crypto.timingSafeEqual(ab, bb);
+    const aHash = crypto.createHash("sha256").update(String(a)).digest();
+    const bHash = crypto.createHash("sha256").update(String(b)).digest();
+    return crypto.timingSafeEqual(aHash, bHash);
   } catch {
     return false;
   }
