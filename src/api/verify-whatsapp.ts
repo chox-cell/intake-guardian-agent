@@ -16,11 +16,10 @@ export function verifyWhatsAppSignature(req: RawBodyRequest): { ok: true } | { o
 
   const expected = "sha256=" + crypto.createHmac("sha256", secret).update(raw).digest("hex");
 
-  const a = Buffer.from(expected);
-  const b = Buffer.from(header);
-  if (a.length !== b.length) return enforce ? { ok: false, error: "invalid_whatsapp_signature" } : { ok: true };
+  const aHash = crypto.createHash("sha256").update(expected).digest();
+  const bHash = crypto.createHash("sha256").update(header).digest();
 
-  const ok = crypto.timingSafeEqual(a, b);
+  const ok = crypto.timingSafeEqual(aHash, bHash);
   return ok ? { ok: true } : (enforce ? { ok: false, error: "invalid_whatsapp_signature" } : { ok: true });
 }
 
