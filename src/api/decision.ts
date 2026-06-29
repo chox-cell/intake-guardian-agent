@@ -15,7 +15,13 @@ function dataDir() {
 function auth(req: Request): { tenantId: string; k: string; ok: true } | { ok: false; status: number; body: any } {
   const tenantId = String(req.query.tenantId || "");
   const k = String(req.query.k || "");
-  if (!tenantId || !k) return { ok: false, status: 400, body: { ok: false, error: "missing_tenant_auth" } };  return { ok: true, tenantId, k };
+  if (!tenantId || !k) return { ok: false, status: 400, body: { ok: false, error: "missing_tenant_auth" } };
+
+  if (!verifyTenantKeyLocal(tenantId, k)) {
+    return { ok: false, status: 403, body: { ok: false, error: "invalid_tenant_auth" } };
+  }
+
+  return { ok: true, tenantId, k };
 }
 
 export function mountDecisionApi(app: Express) {
