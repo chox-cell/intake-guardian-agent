@@ -9,7 +9,7 @@ type Tenant = { tenantId: string; tenantKey: string; notes?: string; createdAtUt
 
 const PORT = Number(process.env.PORT || 7090);
 const DATA_DIR = process.env.DATA_DIR || "./data";
-const ADMIN_KEY = process.env.ADMIN_KEY || "dev_admin_key_123";
+const ADMIN_KEY = process.env.ADMIN_KEY || "";
 
 function ensureDir(p: string) {
   fs.mkdirSync(p, { recursive: true });
@@ -37,7 +37,13 @@ function saveTenants(rows: Tenant[]) {
 
 function mustAdmin(req: any, res: any): boolean {
   const key = String(req.header("x-admin-key") || req.query?.adminKey || req.query?.key || "").trim();
-  if (!key || key !== ADMIN_KEY) {
+  if (!key || !ADMIN_KEY) {
+    res.status(401).json({ ok: false, error: "unauthorized" });
+    return false;
+  }
+  const h1 = crypto.createHash("sha256").update(key).digest();
+  const h2 = crypto.createHash("sha256").update(ADMIN_KEY).digest();
+  if (!crypto.timingSafeEqual(h1, h2)) {
     res.status(401).json({ ok: false, error: "unauthorized" });
     return false;
   }
@@ -50,7 +56,10 @@ function findTenant(tenantId: string): Tenant | undefined {
 
 function isValidTenantKey(tenantId: string, tenantKey: string): boolean {
   const t = findTenant(tenantId);
-  return !!t && t.tenantKey === tenantKey;
+  if (!t || !t.tenantKey || !tenantKey) return false;
+  const h1 = crypto.createHash("sha256").update(t.tenantKey).digest();
+  const h2 = crypto.createHash("sha256").update(tenantKey).digest();
+  return crypto.timingSafeEqual(h1, h2);
 }
 
 function baseUrl(req: any) {
