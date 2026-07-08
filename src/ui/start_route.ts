@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from "express";
+import crypto from "node:crypto";
 import { createTenant, getOrCreateDemoTenant } from "../lib/tenant_registry.js";
 
 function baseUrl(req: Request) {
@@ -11,7 +12,17 @@ function baseUrl(req: Request) {
 }
 
 function isAdminOk(req: Request) {
-  return (req.query.adminKey as string) === process.env.ADMIN_KEY;
+  const expected = process.env.ADMIN_KEY;
+  const provided = req.query.adminKey;
+
+  if (!expected || typeof provided !== "string") {
+    return false;
+  }
+
+  const expectedHash = crypto.createHash("sha256").update(expected).digest();
+  const providedHash = crypto.createHash("sha256").update(provided).digest();
+
+  return crypto.timingSafeEqual(expectedHash, providedHash);
 }
 
 export function mountStart(app: Express) {
